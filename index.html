@@ -1063,12 +1063,12 @@ function renderCalendar(){
     if(!dd.entries.length) h+=`<p class="hint" style="margin:0 0 8px">Практик пока нет.</p>`;
     dd.entries.forEach((e,j)=>{
       h+=`<div class="entry"><div class="eh">
-        <select data-day="${i}" data-e="${j}" data-f="skill"><option value="">— навык —</option>${active.map(x=>`<option value="${x.id}" ${e.skill===x.id?'selected':''}>${x.name}</option>`).join('')}</select>
+        <select autocomplete="off" data-day="${i}" data-e="${j}" data-f="skill"><option value="">— навык —</option>${(e.skill&&SK[e.skill]&&!active.includes(SK[e.skill])?[SK[e.skill],...active]:active).map(x=>`<option value="${x.id}" ${e.skill===x.id?'selected':''}>${x.name}</option>`).join('')}</select>
         <button class="x no-print" title="удалить запись" data-del="${i}:${j}">×</button></div>
         ${SK[e.skill]&&SK[e.skill].form ? `<div class="sheet" style="font-size:12px;color:var(--muted);margin:-4px 0 6px">${SK[e.skill].form.title} · ${SK[e.skill].form.sheet}</div>`+wsFormHtml(SK[e.skill],wsRef(i,j),(e.ws=e.ws||{})) : `<div class="row">
-          <div><label>Как практиковала</label><textarea data-day="${i}" data-e="${j}" data-f="how">${esc(e.how)}</textarea></div>
-          <div><label>Что переживала во время практики (тело, эмоции, мысли)</label><textarea data-day="${i}" data-e="${j}" data-f="feel">${esc(e.feel)}</textarea></div>
-          <div><label>Что переживаю сейчас, после</label><textarea data-day="${i}" data-e="${j}" data-f="now">${esc(e.now)}</textarea></div>
+          <div><label>Как практиковала</label><textarea autocomplete="off" data-day="${i}" data-e="${j}" data-f="how">${esc(e.how)}</textarea></div>
+          <div><label>Что переживала во время практики (тело, эмоции, мысли)</label><textarea autocomplete="off" data-day="${i}" data-e="${j}" data-f="feel">${esc(e.feel)}</textarea></div>
+          <div><label>Что переживаю сейчас, после</label><textarea autocomplete="off" data-day="${i}" data-e="${j}" data-f="now">${esc(e.now)}</textarea></div>
         </div>`}</div>`;
     });
     h+=`<button class="ghost no-print" style="padding:6px 14px" data-add="${i}">+ добавить навык</button>`;
@@ -1135,13 +1135,13 @@ function bind(){
   });
   document.addEventListener('input',e=>{
     const el=e.target, s=cur();
-    if(el.dataset.day!==undefined){ s.days[+el.dataset.day].entries[+el.dataset.e][el.dataset.f]=el.value; }
+    if(el.dataset.day!==undefined&&el.dataset.f!=='skill'){ s.days[+el.dataset.day].entries[+el.dataset.e][el.dataset.f]=el.value; }
     else if(el.dataset.k){ s[el.dataset.k]= el.type==='checkbox'?el.checked:el.value; }
     else return;
     if(el.tagName==='TEXTAREA') autosize(el);
     save();
   });
-  document.addEventListener('change',e=>{ const el=e.target; if(el.dataset.day!==undefined){ cur().days[+el.dataset.day].entries[+el.dataset.e][el.dataset.f]=el.value; if(el.dataset.f==='skill') renderCalendar(); save(); } });
+  document.addEventListener('change',e=>{ const el=e.target; if(el.dataset.day!==undefined){ const en=cur().days[+el.dataset.day].entries[+el.dataset.e]; if(el.dataset.f==='skill'&&en.skill!==el.value){ en.wsAll=en.wsAll||{}; if(en.skill&&en.ws&&wsHas(en.ws)) en.wsAll[en.skill]=en.ws; en.ws=en.wsAll[el.value]||{}; delete en.wsAll[el.value]; } en[el.dataset.f]=el.value; if(el.dataset.f==='skill') renderCalendar(); save(); } });
   document.getElementById('calendar').addEventListener('click',e=>{ const a=e.target.closest('[data-add]'); if(a){ addEntry(+a.dataset.add); return; } const d=e.target.closest('[data-del]'); if(d){ const [i,j]=d.dataset.del.split(':').map(Number); delEntry(i,j); } });
 }
 function autosize(el){ el.style.height='auto'; el.style.height=Math.max(el.scrollHeight,56)+'px'; }
@@ -1258,7 +1258,7 @@ function wsFormHtml(sk,ref,e){
   return h+`</div>`;
 }
 function wsFieldHtml(ref,f,e,num){
-  const v=e[f.k]; const d=`data-ws="${ref}|${f.k}"`; const id=ref.replace('|','-'), i='';
+  const v=e[f.k]; const d=`data-ws="${ref}|${f.k}" autocomplete="off"`; const id=ref.replace('|','-'), i='';
   let inner='';
   if(f.type==='text') inner=`<input type="text" ${d} value="${esc(v||'')}">`;
   else if(f.type==='textarea') inner=`<textarea ${d} placeholder="${esc(f.hint||'')}">${esc(v||'')}</textarea>`;
