@@ -1374,9 +1374,23 @@ const DIARY_SKILLS=[
   {mod:'Стрессоустойчивость', items:['СТОП','«За» и «против»','ТРУД','Отвлечение (ПЕРЕЖИТЬ с мудрым разумом)','Самоуспокоение','ПОПРАВЬте момент','Радикальное принятие','Полуулыбка, ладони готовности','Готовность, осознанность к текущим мыслям']}
 ];
 const DIARY_ABBR=['<b>ПОПР:</b> Проговорите факты, Опишите своё отношение, Попросите, что хочется, Расскажите, почему это хорошо','<b>ОСИ:</b> Обсуждайте разные варианты, Стойте на своём','<b>ДРУГ:</b> будьте Доброжелательны, покажите Расположение, Успешно валидируйте, Говорите непринуждённо','<b>ЧЕСТЬ:</b> будьте Честными, Если виноваты, извинитесь только 1 раз, держитесь Своих ценностей, говориТе правду','<b>ABC:</b> Аккумулировать положительные эмоции, Вырабатывать мастерство, Справляться заранее','<b>ЗАБОТА:</b> Здоровье тела, физ. Активность, Будьте умеренными, Отдых для нервной системы, еда 3–4 раза в день','<b>ТРУД:</b> Температура, Релаксация, Упражнения, Дыхание'];
-const DW=['ПН','ВТ','СР','ЧТ','ПТ','СБ','ВС'];
+const DW0=['ПН','ВТ','СР','ЧТ','ПТ','СБ','ВС'];
+let DW=DW0.slice();
+function setDW(wk){ DW=Array.from({length:7},(_,i)=>DW0[(new Date(addDays(wk,i)+'T12:00').getDay()+6)%7]); }
 
-function weekKey(d){ const x=new Date(d+'T12:00'); const day=(x.getDay()+6)%7; x.setDate(x.getDate()-day); return iso(x); }
+const DC_START=2; // вторник: встречи с индивидуальным терапевтом
+function weekKey(d){ const x=new Date(d+'T12:00'); const day=(x.getDay()-DC_START+7)%7; x.setDate(x.getDate()-day); return iso(x); }
+// разовый перенос: карточки с понедельника (с 14.12.2026) → недели вторник–понедельник
+function migrateTue(){ const D=store.diary||{}; let ch=false;
+  Object.keys(D).filter(k=>k>='2026-12-14'&&new Date(k+'T12:00').getDay()===1).sort().forEach(k=>{ const w=D[k];
+    for(let i=0;i<7;i++){ const dt=addDays(k,i); const nk=weekKey(dt); const off=Math.round((new Date(dt+'T12:00')-new Date(nk+'T12:00'))/864e5);
+      if(!D[nk]){ D[nk]=blankWeek(nk); ['onSession','freq','lastFill','food_changes','homework','skills_week'].forEach(f=>{ if(i===1&&w[f]) D[nk][f]=w[f]; }); if(i===1) D[nk].urges=JSON.parse(JSON.stringify(w.urges||{})); }
+      const src=w.days[i]||{}; if(Object.keys(src).length){ D[nk].days[off]=Object.assign({},D[nk].days[off]||{},src); }
+      Object.entries(w.skills||{}).forEach(([it,arr])=>{ if((arr||[]).includes(i)){ const set=new Set(D[nk].skills[it]||[]); set.add(off); D[nk].skills[it]=[...set].sort(); } });
+      markWeek(nk); }
+    delete D[k]; dirtyWeeks.delete(k); if(cloud) queue('w'+k,()=>cloud.db.doc('data/users/'+cloud.uid+'/journal/diary/'+k).delete());
+    if(store.currentWeek===k) store.currentWeek=weekKey(addDays(k,1)); ch=true; });
+  if(ch){ metaDirty=true; save(); } }
 function blankWeek(wk){ const w={id:wk, week:wk, onSession:'', freq:'', lastFill:'', days:{}, skills:{}, food_changes:'', homework:'', skills_week:'', urges:{}, updated:tstamp()}; for(let i=0;i<7;i++) w.days[i]={}; return w; }
 function curWeek(){ store.diary=store.diary||{}; const wk=store.currentWeek||weekKey(today()); if(!store.diary[wk]) store.diary[wk]=blankWeek(wk); store.currentWeek=wk; return store.diary[wk]; }
 function markWeek(wk){ if(wk) dirtyWeeks.add(wk); }
@@ -1384,7 +1398,7 @@ function weekHas(w){ return Object.values(w.days).some(d=>Object.values(d).some(
 function setWeek(wk){ store.currentWeek=wk; curWeek(); metaDirty=true; renderDiary(); save(); }
 
 function renderDiary(){
-  const w=curWeek(); const wk=w.week; const end=addDays(wk,6);
+  migrateTue(); const w=curWeek(); const wk=w.week; const end=addDays(wk,6); setDW(wk);
   document.getElementById('dc-week').value=wk;
   document.getElementById('dc-range').textContent=fmtShort(wk)+' — '+fmtShort(end);
   // header controls
@@ -1397,7 +1411,7 @@ function renderDiary(){
   h+='</tr><tr>'; DIARY_COLS.forEach(c=>{ h+=`<th class="dc-l ${c.wide?'wide':''}"><span>${c.label}</span></th>`; });
   h+='</tr><tr>'; DIARY_COLS.forEach(c=>{ h+=`<th class="dc-s">${c.sub||({n5:'0–5',n7:'0–7',num:'#',yn:'Д/Н',text:''})[c.type]}</th>`; });
   h+='</tr></thead><tbody>';
-  const tIdx=(new Date(today()+'T12:00').getDay()+6)%7; const isCur=wk===weekKey(today());
+  const tIdx=Math.round((new Date(today()+'T12:00')-new Date(wk+'T12:00'))/864e5); const isCur=wk===weekKey(today());
   for(let i=0;i<7;i++){ const d=w.days[i]||{}; const dt=addDays(wk,i);
     h+=`<tr class="${isCur&&i===tIdx?'today':''}"><td class="dc-day"><b>${DW[i]}</b><small>${fmtShort(dt).replace(' ',' ')}</small></td>`;
     DIARY_COLS.forEach(c=>{ const v=d[c.k]; const a=`data-dc="${i}|${c.k}"`;
@@ -1440,7 +1454,7 @@ function newWeek(){ const wk=weekKey(today()); setWeek(wk); window.scrollTo(0,0)
 
 // ---- diary PDF (landscape) ----
 function buildDiaryReport(w){
-  const wk=w.week; const cell=v=> (v===''||v==null)?'':(v===true?'Д':v===false?'Н':esc(String(v)));
+  const wk=w.week; setDW(wk); const cell=v=> (v===''||v==null)?'':(v===true?'Д':v===false?'Н':esc(String(v)));
   let h=`<div class="dr-head"><div><h1 style="font-size:20pt">Дневниковая карточка DBT</h1><div class="dr-sub">${esc(store.name)||''} · неделя ${fmtShort(wk)} — ${fmtShort(addDays(wk,6))}</div></div>
     <div class="dr-meta"><span>Заполнялась на сессии: <b>${w.onSession==='y'?'Да':w.onSession==='n'?'Нет':'—'}</b></span><span>Как часто заполняла: <b>${({d:'ежедневно','46':'4–6 раз','23':'2–3 раза','1':'1 раз'})[w.freq]||'—'}</b></span><span>Последнее заполнение: <b>${w.lastFill?fmt(w.lastFill):'—'}</b></span></div></div>`;
   const nNarrow=DIARY_COLS.filter(c=>!c.wide&&c.type!=='text').length, nText=DIARY_COLS.filter(c=>!c.wide&&c.type==='text').length, nWide=DIARY_COLS.filter(c=>c.wide).length;
