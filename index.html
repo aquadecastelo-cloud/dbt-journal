@@ -1335,6 +1335,8 @@ function wsReportOld(s){
 // Конфигурация колонок дневниковой карточки — правится здесь.
 // type: n5 (0–5), n7 (0–7), num (#), yn (Д/Н), text
 const DIARY_GROUPS=[
+  {name:'Мысли', cols:[
+    {k:'t_suic',label:'Суицидальные мысли',type:'n5'}]},
   {name:'Сильное побуждение', cols:[
     {k:'u_suic',label:'К самоубийству',type:'n5'},
     {k:'u_harm',label:'К самоповреждению',type:'n5'},
